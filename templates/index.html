@@ -13,7 +13,7 @@ body {
   min-height: 100vh;
 }
 .container {
-  max-width: 960px;
+  max-width: 1200px;
   margin: 0 auto;
   padding: 20px;
 }
@@ -137,6 +137,7 @@ header p {
 }
 .badge.green { background: #1a3a2a; color: #66bb6a; }
 .badge.orange { background: #3a2a1a; color: #ffa726; }
+.badge.red { background: #3a1a1a; color: #ef5350; }
 .info-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
@@ -159,24 +160,31 @@ header p {
   font-size: 1rem;
   font-weight: 500;
 }
+.table-wrap {
+  overflow-x: auto;
+  margin-top: 12px;
+}
 table {
   width: 100%;
   border-collapse: collapse;
-  margin-top: 12px;
+  white-space: nowrap;
 }
 th {
   text-align: left;
   padding: 10px 12px;
   background: #0d1220;
   color: #888;
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
   border-bottom: 1px solid #2a3040;
+  position: sticky;
+  top: 0;
 }
+th.right, td.right { text-align: right; }
 td {
   padding: 10px 12px;
   border-bottom: 1px solid #1a2030;
-  font-size: 0.88rem;
+  font-size: 0.85rem;
 }
 tr:hover td { background: #1a2030; }
 a {
@@ -229,6 +237,9 @@ a:hover { text-decoration: underline; }
   font-size: 0.85rem;
   margin-bottom: 12px;
 }
+.num-positive { color: #66bb6a; }
+.num-negative { color: #ef5350; }
+.num-neutral { color: #fff; }
 </style>
 </head>
 <body>
@@ -239,16 +250,17 @@ a:hover { text-decoration: underline; }
   </header>
 
   <div class="search-box">
-    <input type="text" id="question" placeholder="예: AAPL 재무정보, Tesla 최근 공시, IPO selling shareholders NYSE American ..." autofocus>
+    <input type="text" id="question" placeholder="예: AMEX IPO 상장, AAPL 재무정보, Tesla 최근 공시 ..." autofocus>
     <button id="askBtn" onclick="askQuestion()">검색</button>
   </div>
 
   <div class="examples">
+    <button onclick="setQ('AMEX IPO 상장')">AMEX IPO 리스트</button>
+    <button onclick="setQ('NASDAQ IPO 상장')">NASDAQ IPO</button>
     <button onclick="setQ('AAPL 회사 정보')">AAPL 회사정보</button>
     <button onclick="setQ('Tesla 재무 revenue')">Tesla 매출</button>
     <button onclick="setQ('NVDA 최근 공시')">NVDA 공시</button>
-    <button onclick="setQ('&quot;artificial intelligence&quot; 10-K filing 검색')">AI 관련 10-K</button>
-    <button onclick="setQ('&quot;selling shareholders&quot; &quot;NYSE American&quot; F-1 IPO 검색')">AMEX 구주매출 IPO</button>
+    <button onclick="setQ('&quot;artificial intelligence&quot; 10-K 검색')">AI 관련 10-K</button>
     <button onclick="setQ('Microsoft 순이익 net income')">MSFT 순이익</button>
   </div>
 
@@ -267,6 +279,22 @@ function setQ(q) {
   askQuestion();
 }
 
+function fmt(num) {
+  if (num === null || num === undefined) return '-';
+  const abs = Math.abs(num);
+  const sign = num < 0 ? '-' : '';
+  if (abs >= 1e12) return sign + '$' + (abs / 1e12).toFixed(1) + 'T';
+  if (abs >= 1e9) return sign + '$' + (abs / 1e9).toFixed(1) + 'B';
+  if (abs >= 1e6) return sign + '$' + (abs / 1e6).toFixed(1) + 'M';
+  if (abs >= 1e3) return sign + '$' + (abs / 1e3).toFixed(1) + 'K';
+  return sign + '$' + abs.toLocaleString();
+}
+
+function fmtClass(num) {
+  if (num === null || num === undefined) return 'num-neutral';
+  return num >= 0 ? 'num-positive' : 'num-negative';
+}
+
 function formatNumber(num) {
   if (num === null || num === undefined) return '-';
   const abs = Math.abs(num);
@@ -277,16 +305,15 @@ function formatNumber(num) {
   return num.toLocaleString();
 }
 
-function filingUrl(accession, doc) {
-  const acc = accession.replace(/-/g, '');
-  return `https://www.sec.gov/Archives/edgar/data/${acc.substring(0,10)}/${accession}/${doc}`;
-}
-
 async function askQuestion() {
   const q = input.value.trim();
   if (!q) return;
   btn.disabled = true;
-  resultsDiv.innerHTML = '<div class="loading"><div class="spinner"></div><br>EDGAR 검색 중...</div>';
+  const isIPO = /IPO|상장|비상장|구주매출|listing/i.test(q) && /AMEX|NYSE|NASDAQ|뉴욕/i.test(q);
+  const loadMsg = isIPO
+    ? 'IPO 기업 리스트 + 재무 데이터 수집 중... (30초~1분 소요)'
+    : 'EDGAR 검색 중...';
+  resultsDiv.innerHTML = `<div class="loading"><div class="spinner"></div><br>${loadMsg}</div>`;
 
   try {
     const resp = await fetch('/api/ask', {
@@ -303,7 +330,9 @@ async function askQuestion() {
 }
 
 function renderResult(data) {
-  if (data.type === 'company_info') {
+  if (data.type === 'ipo_list') {
+    renderIPOList(data.data);
+  } else if (data.type === 'company_info') {
     renderCompanyInfo(data.data);
   } else if (data.type === 'financial') {
     renderFinancial(data.data);
@@ -316,6 +345,52 @@ function renderResult(data) {
   } else {
     resultsDiv.innerHTML = '<div class="empty">결과를 찾을 수 없습니다. 다른 질문을 시도해보세요.</div>';
   }
+}
+
+function renderIPOList(d) {
+  let html = `<div class="card">
+    <h2>${d.exchange.toUpperCase()} IPO 기업 리스트</h2>
+    <div class="subtitle">
+      EDGAR 검색 결과: ${d.total_found.toLocaleString()}건 | 표시: ${d.companies_shown}개 기업 (재무 데이터 포함)
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>기업명</th>
+            <th>티커</th>
+            <th>거래소</th>
+            <th>상장일 (추정)</th>
+            <th>사업영역 (SIC)</th>
+            <th class="right">매출</th>
+            <th class="right">영업이익</th>
+            <th class="right">EBITDA</th>
+            <th class="right">발행주식수</th>
+          </tr>
+        </thead>
+        <tbody>`;
+
+  d.companies.forEach((c, i) => {
+    const ticker = c.tickers?.length ? c.tickers[0] : '-';
+    const exchange = c.exchanges?.length ? c.exchanges[0] : '-';
+    const sic = c.sicDescription || c.sic || '-';
+    html += `<tr>
+      <td>${i + 1}</td>
+      <td><strong>${c.name || '-'}</strong></td>
+      <td>${ticker !== '-' ? `<span class="badge">${ticker}</span>` : '-'}</td>
+      <td>${exchange !== '-' ? `<span class="badge green">${exchange}</span>` : '-'}</td>
+      <td>${c.listingDate || '-'}</td>
+      <td style="white-space:normal;max-width:200px;font-size:0.8rem">${sic}</td>
+      <td class="right"><span class="${fmtClass(c.revenue)}">${fmt(c.revenue)}</span></td>
+      <td class="right"><span class="${fmtClass(c.operatingIncome)}">${fmt(c.operatingIncome)}</span></td>
+      <td class="right"><span class="${fmtClass(c.ebitda)}">${fmt(c.ebitda)}</span></td>
+      <td class="right">${c.sharesOutstanding ? formatNumber(c.sharesOutstanding) : '-'}</td>
+    </tr>`;
+  });
+
+  html += '</tbody></table></div></div>';
+  resultsDiv.innerHTML = html;
 }
 
 function renderCompanyInfo(d) {
@@ -339,6 +414,7 @@ function renderCompanyInfo(d) {
   if (d.filings?.length) {
     html += `<div class="card">
       <h2>최근 공시</h2>
+      <div class="table-wrap">
       <table><thead><tr><th>날짜</th><th>양식</th><th>설명</th><th>링크</th></tr></thead><tbody>`;
     d.filings.forEach(f => {
       const url = `https://www.sec.gov/Archives/edgar/data/${d.cik.replace(/^0+/,'')}/${f.accession.replace(/-/g,'')}/${f.doc}`;
@@ -349,7 +425,7 @@ function renderCompanyInfo(d) {
         <td><a href="${url}" target="_blank">보기</a></td>
       </tr>`;
     });
-    html += '</tbody></table></div>';
+    html += '</tbody></table></div></div>';
   }
   resultsDiv.innerHTML = html;
 }
@@ -361,8 +437,7 @@ function renderFinancial(d) {
     <div class="subtitle">CIK: ${c.cik_str} | 재무 데이터 (XBRL)</div>
   </div>`;
 
-  const metrics = d.metrics;
-  for (const [label, metric] of Object.entries(metrics)) {
+  for (const [label, metric] of Object.entries(d.metrics)) {
     html += `<div class="metric-card">
       <h3>${label} (${metric.label}) <span style="color:#555;font-size:0.75rem">${metric.unit}</span></h3>
       <div class="metric-values">`;
@@ -383,16 +458,15 @@ function renderSearch(d) {
   if (d.results.length === 0) {
     html += '<div class="empty">결과 없음</div>';
   } else {
-    html += '<table><thead><tr><th>날짜</th><th>양식</th><th>회사</th></tr></thead><tbody>';
+    html += '<div class="table-wrap"><table><thead><tr><th>날짜</th><th>양식</th><th>회사</th></tr></thead><tbody>';
     d.results.forEach(r => {
-      const names = r.names?.join(', ') || '-';
       html += `<tr>
         <td>${r.date}</td>
         <td><span class="badge">${r.form || '-'}</span></td>
-        <td>${names}</td>
+        <td>${r.names?.join(', ') || '-'}</td>
       </tr>`;
     });
-    html += '</tbody></table>';
+    html += '</tbody></table></div>';
   }
   html += '</div>';
   resultsDiv.innerHTML = html;
@@ -404,10 +478,7 @@ function renderCompanyList(list) {
     <div style="margin-top:12px">`;
   list.forEach(c => {
     html += `<div class="company-list-item" onclick="setQ('${c.ticker} 회사 정보')">
-      <div>
-        <strong>${c.title}</strong>
-        <span class="badge" style="margin-left:8px">${c.ticker}</span>
-      </div>
+      <div><strong>${c.title}</strong><span class="badge" style="margin-left:8px">${c.ticker}</span></div>
       <div style="color:#888;font-size:0.82rem">CIK: ${c.cik_str}</div>
     </div>`;
   });
