@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EDGAR Q&A</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, 'Segoe UI', sans-serif;
+  background: #0a0e17;
+  color: #e0e0e0;
+  min-height: 100vh;
+}
+.container {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 20px;
+}
+header {
+  text-align: center;
+  padding: 40px 0 30px;
+}
+header h1 {
+  font-size: 2rem;
+  color: #fff;
+  margin-bottom: 8px;
+}
+header h1 span { color: #4fc3f7; }
+header p {
+  color: #888;
+  font-size: 0.95rem;
+}
+.search-box {
+  position: relative;
+  margin: 0 auto 30px;
+  max-width: 700px;
+}
+.search-box input {
+  width: 100%;
+  padding: 16px 60px 16px 20px;
+  border: 1px solid #2a3040;
+  border-radius: 12px;
+  background: #141a28;
+  color: #fff;
+  font-size: 1rem;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.search-box input:focus { border-color: #4fc3f7; }
+.search-box input::placeholder { color: #555; }
+.search-box button {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: #4fc3f7;
+  border: none;
+  color: #0a0e17;
+  padding: 10px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.9rem;
+  transition: background 0.2s;
+}
+.search-box button:hover { background: #81d4fa; }
+.search-box button:disabled { background: #333; cursor: wait; }
+.examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  margin-bottom: 30px;
+}
+.examples button {
+  background: #1a2030;
+  border: 1px solid #2a3040;
+  color: #aaa;
+  padding: 8px 14px;
+  border-radius: 20px;
+  cursor: pointer;
+  font-size: 0.82rem;
+  transition: all 0.2s;
+}
+.examples button:hover {
+  background: #253050;
+  color: #4fc3f7;
+  border-color: #4fc3f7;
+}
+#results {
+  min-height: 200px;
+}
+.loading {
+  text-align: center;
+  padding: 40px;
+  color: #4fc3f7;
+}
+.loading .spinner {
+  display: inline-block;
+  width: 30px; height: 30px;
+  border: 3px solid #1a2030;
+  border-top-color: #4fc3f7;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  margin-bottom: 12px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.card {
+  background: #141a28;
+  border: 1px solid #2a3040;
+  border-radius: 12px;
+  padding: 24px;
+  margin-bottom: 16px;
+  animation: fadeIn 0.3s ease;
+}
+@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+.card h2 {
+  color: #4fc3f7;
+  margin-bottom: 4px;
+  font-size: 1.3rem;
+}
+.card .subtitle {
+  color: #888;
+  font-size: 0.85rem;
+  margin-bottom: 16px;
+}
+.badge {
+  display: inline-block;
+  background: #253050;
+  color: #4fc3f7;
+  padding: 3px 10px;
+  border-radius: 12px;
+  font-size: 0.78rem;
+  margin-right: 6px;
+  margin-bottom: 4px;
+}
+.badge.green { background: #1a3a2a; color: #66bb6a; }
+.badge.orange { background: #3a2a1a; color: #ffa726; }
+.info-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+.info-item {
+  background: #0d1220;
+  padding: 12px;
+  border-radius: 8px;
+}
+.info-item .label {
+  color: #888;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+.info-item .value {
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 500;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 12px;
+}
+th {
+  text-align: left;
+  padding: 10px 12px;
+  background: #0d1220;
+  color: #888;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  border-bottom: 1px solid #2a3040;
+}
+td {
+  padding: 10px 12px;
+  border-bottom: 1px solid #1a2030;
+  font-size: 0.88rem;
+}
+tr:hover td { background: #1a2030; }
+a {
+  color: #4fc3f7;
+  text-decoration: none;
+}
+a:hover { text-decoration: underline; }
+.metric-card {
+  background: #0d1220;
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 12px;
+}
+.metric-card h3 {
+  color: #81d4fa;
+  font-size: 0.95rem;
+  margin-bottom: 10px;
+}
+.metric-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.metric-val {
+  background: #141a28;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 0.82rem;
+}
+.metric-val .period { color: #888; font-size: 0.72rem; }
+.metric-val .amount { color: #fff; font-weight: 600; }
+.company-list-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px;
+  border-bottom: 1px solid #1a2030;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.company-list-item:hover { background: #1a2030; }
+.company-list-item:last-child { border-bottom: none; }
+.empty {
+  text-align: center;
+  padding: 40px;
+  color: #555;
+}
+.result-count {
+  color: #888;
+  font-size: 0.85rem;
+  margin-bottom: 12px;
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1><span>EDGAR</span> Q&A</h1>
+    <p>SEC EDGAR 데이터를 질문으로 검색하세요</p>
+  </header>
+
+  <div class="search-box">
+    <input type="text" id="question" placeholder="예: AAPL 재무정보, Tesla 최근 공시, IPO selling shareholders NYSE American ..." autofocus>
+    <button id="askBtn" onclick="askQuestion()">검색</button>
+  </div>
+
+  <div class="examples">
+    <button onclick="setQ('AAPL 회사 정보')">AAPL 회사정보</button>
+    <button onclick="setQ('Tesla 재무 revenue')">Tesla 매출</button>
+    <button onclick="setQ('NVDA 최근 공시')">NVDA 공시</button>
+    <button onclick="setQ('&quot;artificial intelligence&quot; 10-K filing 검색')">AI 관련 10-K</button>
+    <button onclick="setQ('&quot;selling shareholders&quot; &quot;NYSE American&quot; F-1 IPO 검색')">AMEX 구주매출 IPO</button>
+    <button onclick="setQ('Microsoft 순이익 net income')">MSFT 순이익</button>
+  </div>
+
+  <div id="results"></div>
+</div>
+
+<script>
+const input = document.getElementById('question');
+const btn = document.getElementById('askBtn');
+const resultsDiv = document.getElementById('results');
+
+input.addEventListener('keydown', e => { if (e.key === 'Enter') askQuestion(); });
+
+function setQ(q) {
+  input.value = q;
+  askQuestion();
+}
+
+function formatNumber(num) {
+  if (num === null || num === undefined) return '-';
+  const abs = Math.abs(num);
+  if (abs >= 1e12) return (num / 1e12).toFixed(2) + 'T';
+  if (abs >= 1e9) return (num / 1e9).toFixed(2) + 'B';
+  if (abs >= 1e6) return (num / 1e6).toFixed(2) + 'M';
+  if (abs >= 1e3) return (num / 1e3).toFixed(2) + 'K';
+  return num.toLocaleString();
+}
+
+function filingUrl(accession, doc) {
+  const acc = accession.replace(/-/g, '');
+  return `https://www.sec.gov/Archives/edgar/data/${acc.substring(0,10)}/${accession}/${doc}`;
+}
+
+async function askQuestion() {
+  const q = input.value.trim();
+  if (!q) return;
+  btn.disabled = true;
+  resultsDiv.innerHTML = '<div class="loading"><div class="spinner"></div><br>EDGAR 검색 중...</div>';
+
+  try {
+    const resp = await fetch('/api/ask', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({question: q})
+    });
+    const data = await resp.json();
+    renderResult(data);
+  } catch(e) {
+    resultsDiv.innerHTML = `<div class="card"><p style="color:#ef5350">오류: ${e.message}</p></div>`;
+  }
+  btn.disabled = false;
+}
+
+function renderResult(data) {
+  if (data.type === 'company_info') {
+    renderCompanyInfo(data.data);
+  } else if (data.type === 'financial') {
+    renderFinancial(data.data);
+  } else if (data.type === 'search') {
+    renderSearch(data.data);
+  } else if (data.type === 'company_list') {
+    renderCompanyList(data.data);
+  } else if (data.type === 'error') {
+    resultsDiv.innerHTML = `<div class="card"><p style="color:#ef5350">오류: ${data.data}</p></div>`;
+  } else {
+    resultsDiv.innerHTML = '<div class="empty">결과를 찾을 수 없습니다. 다른 질문을 시도해보세요.</div>';
+  }
+}
+
+function renderCompanyInfo(d) {
+  const addr = d.addresses?.business || d.addresses?.mailing || {};
+  let html = `<div class="card">
+    <h2>${d.name}</h2>
+    <div class="subtitle">CIK: ${d.cik}</div>
+    <div style="margin-bottom:12px">
+      ${d.tickers?.map(t => `<span class="badge">${t}</span>`).join('') || ''}
+      ${d.exchanges?.map(e => `<span class="badge green">${e}</span>`).join('') || ''}
+      ${d.category ? `<span class="badge orange">${d.category}</span>` : ''}
+    </div>
+    <div class="info-grid">
+      <div class="info-item"><div class="label">업종 (SIC)</div><div class="value">${d.sic} - ${d.sicDescription}</div></div>
+      <div class="info-item"><div class="label">설립지</div><div class="value">${d.stateOfIncorporation || '-'}</div></div>
+      <div class="info-item"><div class="label">전화</div><div class="value">${d.phone || '-'}</div></div>
+      <div class="info-item"><div class="label">주소</div><div class="value">${[addr.street1, addr.city, addr.stateOrCountry, addr.zipCode].filter(Boolean).join(', ')}</div></div>
+    </div>
+  </div>`;
+
+  if (d.filings?.length) {
+    html += `<div class="card">
+      <h2>최근 공시</h2>
+      <table><thead><tr><th>날짜</th><th>양식</th><th>설명</th><th>링크</th></tr></thead><tbody>`;
+    d.filings.forEach(f => {
+      const url = `https://www.sec.gov/Archives/edgar/data/${d.cik.replace(/^0+/,'')}/${f.accession.replace(/-/g,'')}/${f.doc}`;
+      html += `<tr>
+        <td>${f.date}</td>
+        <td><span class="badge">${f.form}</span></td>
+        <td>${f.description || '-'}</td>
+        <td><a href="${url}" target="_blank">보기</a></td>
+      </tr>`;
+    });
+    html += '</tbody></table></div>';
+  }
+  resultsDiv.innerHTML = html;
+}
+
+function renderFinancial(d) {
+  const c = d.company;
+  let html = `<div class="card">
+    <h2>${c.title} (${c.ticker})</h2>
+    <div class="subtitle">CIK: ${c.cik_str} | 재무 데이터 (XBRL)</div>
+  </div>`;
+
+  const metrics = d.metrics;
+  for (const [label, metric] of Object.entries(metrics)) {
+    html += `<div class="metric-card">
+      <h3>${label} (${metric.label}) <span style="color:#555;font-size:0.75rem">${metric.unit}</span></h3>
+      <div class="metric-values">`;
+    metric.recent.forEach(r => {
+      html += `<div class="metric-val">
+        <div class="period">${r.form} | ${r.end}</div>
+        <div class="amount">${formatNumber(r.val)}</div>
+      </div>`;
+    });
+    html += '</div></div>';
+  }
+  resultsDiv.innerHTML = html;
+}
+
+function renderSearch(d) {
+  let html = `<div class="card">
+    <div class="result-count">검색 결과: ${d.total.toLocaleString()}건</div>`;
+  if (d.results.length === 0) {
+    html += '<div class="empty">결과 없음</div>';
+  } else {
+    html += '<table><thead><tr><th>날짜</th><th>양식</th><th>회사</th></tr></thead><tbody>';
+    d.results.forEach(r => {
+      const names = r.names?.join(', ') || '-';
+      html += `<tr>
+        <td>${r.date}</td>
+        <td><span class="badge">${r.form || '-'}</span></td>
+        <td>${names}</td>
+      </tr>`;
+    });
+    html += '</tbody></table>';
+  }
+  html += '</div>';
+  resultsDiv.innerHTML = html;
+}
+
+function renderCompanyList(list) {
+  let html = `<div class="card">
+    <h2>검색 결과 (${list.length}개 회사)</h2>
+    <div style="margin-top:12px">`;
+  list.forEach(c => {
+    html += `<div class="company-list-item" onclick="setQ('${c.ticker} 회사 정보')">
+      <div>
+        <strong>${c.title}</strong>
+        <span class="badge" style="margin-left:8px">${c.ticker}</span>
+      </div>
+      <div style="color:#888;font-size:0.82rem">CIK: ${c.cik_str}</div>
+    </div>`;
+  });
+  html += '</div></div>';
+  resultsDiv.innerHTML = html;
+}
+</script>
+</body>
+</html>
